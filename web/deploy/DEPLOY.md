@@ -61,3 +61,18 @@ cd web && npm ci && npx prisma migrate deploy && npm run build && pm2 restart go
 ```bash
 pg_dump -U gozareshyar -h 127.0.0.1 gozareshyar | gzip > /root/backups/gozareshyar-$(date +%F).sql.gz
 ```
+
+## نصب فعلی (آذر ۱۴۰۵)
+
+| مورد | مقدار |
+|---|---|
+| مسیر | `/var/www/gozareshyar-app` (سورس) |
+| سرویس | pm2 `gozareshyar` → `127.0.0.1:3004` |
+| دامنه | `https://rep.academyr.ir` (nginx: `sites-available/gozareshyar`) |
+| دیتابیس | PG `gozareshyar` روی `127.0.0.1:5432` |
+| ادمین | `09120000000` — رمز در `/root/gozareshyar-admin.txt` |
+| پشتیبان | روزانه ۰۲:۳۰ با `/usr/local/bin/gozareshyar-backup.sh` → `/root/backups` |
+| نسخه‌ی قبلی | تگ `v1.0-static` در همین ریپو |
+
+نکته: کانفیگ استاتیک قبلی (`sites-enabled/rep.academyr.ir`) برداشته شد؛ محتوای قدیمی در
+`/var/www/rep.academyr.ir` دست‌نخورده مانده تا در صورت نیاز برگردد.
