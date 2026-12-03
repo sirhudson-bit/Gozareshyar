@@ -12,6 +12,11 @@ export const dynamic = "force-dynamic";
 
 const features = [
   {
+    title: "ویزارد چهار مرحله‌ای",
+    body: "از مشخصات گزارش تا خروجی: چهار قدم با پیشرفت قابل‌دیدن، آمار زنده و افزودن خودکار تسک‌ها به میز کار.",
+    icon: "sparkles"
+  },
+  {
     title: "ورودی سریع، تشخیص هوشمند",
     body: "هر خط یک تسک. وضعیت، ساعت، درصد، پروژه، مسئول، مانع و گام بعدی خودکار از متن بیرون کشیده می‌شود.",
     icon: "sparkles"
@@ -32,13 +37,8 @@ const features = [
     icon: "share"
   },
   {
-    title: "ایمپورت اکسل",
-    body: "فایل اکسل، CSV یا جدول چسبانده‌شده را رها کن؛ ستون‌ها خودکار تشخیص داده می‌شوند و قبل از افزودن تأیید می‌کنی.",
-    icon: "sheet"
-  },
-  {
-    title: "تاریخچه و پشتیبان",
-    body: "گزارش‌های ساخته‌شده می‌مانند، بازیابی می‌شوند و کل فضای کاری با یک فایل JSON پشتیبان می‌گیرد.",
+    title: "تور آموزشی تعاملی",
+    body: "هشت قدم با تمرین واقعی و پیشرفت ذخیره‌شده؛ اولین گزارش را با راهنمایی گام‌به‌گام بساز.",
     icon: "history"
   }
 ];
@@ -162,6 +162,9 @@ export default async function LandingPage() {
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline">
+                  <Link href={isLoggedIn ? "/wizard" : "/login?mode=register&next=/wizard"}>ویزارد گزارش</Link>
+                </Button>
+                <Button asChild size="lg" variant="ghost">
                   <Link href="#demo">دیدن نمونه‌ی گزارش</Link>
                 </Button>
               </div>
