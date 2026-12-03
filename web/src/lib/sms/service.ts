@@ -9,6 +9,7 @@ import {
   parseRestResponse,
   redactSmsText,
   normalizePhone,
+  type SmsMode,
   type SmsTransport
 } from "@/lib/sms/melipayamak";
 
@@ -25,8 +26,23 @@ export type SendSmsInput = {
 
 export type SendSmsResult = { sent: boolean; status: string; providerId: string; error: string };
 
-async function sendOnce(settings: AppSettings, to: string, text: string, usePattern: boolean) {
+async function sendOnce(settings: AppSettings, to: string, text: string, kind: string) {
   const transport = settings.smsTransport as SmsTransport;
+  // مسیر ارسال را از روی نوع پیام انتخاب کن، نه فقط وجود bodyId:
+  //  - otp + bodyId → الگوی تأییدشده (ارزان‌ترین و مطمئن‌ترین راه برای کد ورود)
+  //  - otp بدون bodyId → SendOtp با «کد» عددی
+  //  - بقیه → متن کامل
+  const isOtp = kind === "otp";
+  const usePattern = Boolean(settings.smsBodyId && isOtp);
+  const mode: SmsMode = usePattern ? "pattern" : isOtp ? "otp" : "text";
+  // در حالت الگو فقط «مقدار متغیر» می‌رود (متن در پنل است)، پس برای OTP همان کد کافی است
+  const digits = text.replace(/\D/g, "");
+  const payload = usePattern
+    ? digits.length >= 4 && digits.length <= 8
+      ? digits
+      : text
+    : text;
+
   const request = buildSmsRequest({
     transport,
     baseUrl: settings.smsBaseUrl,
@@ -34,9 +50,10 @@ async function sendOnce(settings: AppSettings, to: string, text: string, usePatt
     password: smsPasswordPlain(settings),
     from: settings.smsFrom,
     to,
-    text,
-    bodyId: usePattern ? settings.smsBodyId : "",
-    apiKey: smsPasswordPlain(settings)
+    text: payload,
+    bodyId: mode === "pattern" ? settings.smsBodyId : "",
+    apiKey: smsPasswordPlain(settings),
+    mode
   });
 
   const controller = new AbortController();
@@ -84,7 +101,7 @@ export async function sendSms(input: SendSmsInput): Promise<SendSmsResult> {
     return { sent: false, status: "skipped", providerId: "", error: "سرویس پیامک در تنظیمات فعال نیست" };
   }
 
-  const result = await sendOnce(settings, to, input.text, Boolean(input.patternValue && settings.smsBodyId));
+  const result = await sendOnce(settings, to, input.text, kind);
   await writeLog({
     phone: to,
     text: loggedText,

@@ -66,7 +66,7 @@ describe("familyBaseUrl", () => {
 });
 
 describe("buildSmsRequest", () => {
-  it("posts OTP to Send.asmx/SendOtp with form fields", () => {
+  it("posts OTP to Send.asmx/SendOtp with a numeric code only", () => {
     const request = buildSmsRequest({
       transport: "asmx",
       baseUrl: "https://api.payamak-panel.com/api/SendSMS",
@@ -74,13 +74,74 @@ describe("buildSmsRequest", () => {
       password: "p",
       from: "50004000",
       to: "09123456789",
-      text: "123456"
+      text: "123456",
+      mode: "otp"
     });
     expect(request.url).toBe("https://api.payamak-panel.com/post/Send.asmx/SendOtp");
     const params = new URLSearchParams(request.body);
     expect(params.get("code")).toBe("123456");
     expect(params.get("username")).toBe("u");
     expect(request.contentType).toContain("x-www-form-urlencoded");
+  });
+
+  it("strips a full sentence down to digits so SendOtp cannot 500", () => {
+    // باگ واقعی: متن کامل «کد ورود شما … 1234» به code رفت و .NET خطای تبدیل Int32 داد
+    const request = buildSmsRequest({
+      transport: "asmx",
+      baseUrl: "https://api.payamak-panel.com/post/Send.asmx",
+      username: "u",
+      password: "p",
+      from: "50004000",
+      to: "09123456789",
+      text: "کد ورود شما به گزارش‌یار: 1234 — اعتبار ۲ دقیقه",
+      mode: "otp"
+    });
+    expect(new URLSearchParams(request.body).get("code")).toBe("1234");
+  });
+
+  it("sends plain text through SendSimpleSMS2 on ASMX", () => {
+    const request = buildSmsRequest({
+      transport: "asmx",
+      baseUrl: "https://api.payamak-panel.com/post/Send.asmx",
+      username: "u",
+      password: "p",
+      from: "50004000",
+      to: "09123456789",
+      text: "پیام آزمایشی",
+      mode: "text"
+    });
+    expect(request.url).toBe("https://api.payamak-panel.com/post/Send.asmx/SendSimpleSMS2");
+    expect(new URLSearchParams(request.body).get("text")).toBe("پیام آزمایشی");
+  });
+
+  it("uses the ASMX pattern endpoint when mode is pattern", () => {
+    const request = buildSmsRequest({
+      transport: "asmx",
+      baseUrl: "https://api.payamak-panel.com/post/Send.asmx",
+      username: "u",
+      password: "p",
+      from: "50004000",
+      to: "09123456789",
+      text: "1234",
+      bodyId: "591909",
+      mode: "pattern"
+    });
+    expect(request.url).toBe("https://api.payamak-panel.com/post/Send.asmx/SendByBaseNumber");
+    expect(new URLSearchParams(request.body).get("bodyId")).toBe("591909");
+  });
+
+  it("sends plain text through SendSMS on the REST family", () => {
+    const request = buildSmsRequest({
+      transport: "rest",
+      baseUrl: "https://rest.payamak-panel.com/api/SendSMS",
+      username: "u",
+      password: "p",
+      from: "50004000",
+      to: "09123456789",
+      text: "پیام آزمایشی",
+      mode: "text"
+    });
+    expect(request.url.endsWith("/api/SendSMS/SendSMS")).toBe(true);
   });
 
   it("uses the pattern endpoint when a bodyId is configured", () => {

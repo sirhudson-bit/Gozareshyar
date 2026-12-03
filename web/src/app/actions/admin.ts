@@ -70,6 +70,15 @@ export async function saveSmsSettings(formData: FormData): Promise<AdminResult> 
   if (parsed.data.smsEnabled && !parsed.data.smsUsername) {
     return { ok: false, message: "برای فعال‌کردن سرویس، نام کاربری پنل پیامک لازم است." };
   }
+  // خط فرستنده باید فقط رقم باشد؛ رایج‌ترین خطا یک صفر اضافه یا چسبیدن نام کاربری به خط است
+  if (parsed.data.smsEnabled) {
+    if (!parsed.data.smsFrom) {
+      return { ok: false, message: "خط فرستنده لازم است (مثلاً ۵۰۰۰۴۰۰۰ یا ۵۰۰۰۴۰۰۱۷۸۴۴۴۴)." };
+    }
+    if (!/^\d{5,18}$/.test(parsed.data.smsFrom)) {
+      return { ok: false, message: "خط فرستنده باید فقط رقم باشد (بدون فاصله، حرف یا خط تیره)." };
+    }
+  }
 
   const password = String(formData.get("smsPassword") || "").trim();
   const patch: Partial<AppSettings> = { ...parsed.data };

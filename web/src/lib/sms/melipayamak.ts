@@ -12,7 +12,11 @@ export type SmsRequest = {
   text: string;
   bodyId?: string;
   apiKey?: string;
+  /** otp: فقط کد؛ text: متن کامل؛ pattern: مقدار متغیر الگو */
+  mode?: SmsMode;
 };
+
+export type SmsMode = "otp" | "text" | "pattern";
 
 export type SmsResult = { ok: boolean; providerId: string; error: string; raw?: string };
 
@@ -133,10 +137,29 @@ export function looksLikeHtml(body: string): boolean {
   return head.startsWith("<!doctype html") || head.startsWith("<html");
 }
 
+/** خطای متنیASP.NET (مثل «Cannot convert … to System.Int32») — HTML نیست ولی عدد هم نیست. */
+export function looksLikeServerError(body: string): boolean {
+  const text = String(body || "").trim();
+  if (!text) return false;
+  if (looksLikeHtml(text)) return false;
+  return /Cannot convert|Input string was not in a correct format|Parameter name:|System\.Int32|Server Error|Exception|stack trace/i.test(
+    text.slice(0, 400)
+  );
+}
+
 /** پاسخ ASMX: XML با یک عدد؛ مثبت = شناسه‌ی پیام، صفر/منفی = کد خطا */
 export function parseAsmxResponse(body: string): SmsResult {
   if (looksLikeHtml(body)) {
     return { ok: false, providerId: "", error: "آدرس وب‌سرویس به صفحه‌ی HTML پاسخ داد؛ مسیر Send.asmx/SendOtp را بررسی کن.", raw: body.slice(0, 300) };
+  }
+  if (looksLikeServerError(body)) {
+    // معمولاً یعنی پارامتری از نوع اشتباه فرستاده شده (مثلاً متن کامل به‌جای «کد» در SendOtp)
+    return {
+      ok: false,
+      providerId: "",
+      error: "سرویس پیامک درخواست را نپذیرفت (خطای نوع پارامتر). برای ارسال متن از «الگوی تأییدشده» یا مسیر SendSimpleSMS استفاده کن.",
+      raw: body.slice(0, 300)
+    };
   }
   const stripped = String(body || "").replace(/<[^>]*>/g, "").trim();
   const value = Number(stripped);
@@ -147,10 +170,15 @@ export function parseAsmxResponse(body: string): SmsResult {
   return { ok: false, providerId: "", error: smsErrorMessage(value, "otp"), raw: stripped };
 }
 
-/** پاسخ REST قدیمی: {Value, RetStatus, StrRetStatus} */
+/** پاسخ REST قدیمی: {Value, RetStatus, StrRetStatus}
+    موفقیت: Value>0 با RetStatus برابر 1 (پنل rest.payamak-panel.com) یا 200 (مستندات کلاسیک).
+    شکست: Value همان کد خطاست و RetStatus/StrRetStatus توضیح می‌دهد. */
 export function parseRestResponse(body: string): SmsResult {
   if (looksLikeHtml(body)) {
     return { ok: false, providerId: "", error: "آدرس وب‌سرویس به صفحه‌ی HTML پاسخ داد؛ مسیر /api/SendSMS را بررسی کن.", raw: body.slice(0, 300) };
+  }
+  if (looksLikeServerError(body)) {
+    return { ok: false, providerId: "", error: "سرویس پیامک درخواست را نپذیرفت (خطای نوع پارامتر).", raw: body.slice(0, 300) };
   }
   let data: Record<string, unknown>;
   try {
@@ -160,15 +188,31 @@ export function parseRestResponse(body: string): SmsResult {
   }
   const value = Number(data.Value);
   const status = Number(data.RetStatus);
-  if (Number.isFinite(value) && value > 0 && (!Number.isFinite(status) || status === 200)) {
+  const okStatus = status === 1 || status === 200 || !Number.isFinite(status);
+
+  if (Number.isFinite(value) && value > 0 && okStatus) {
     return { ok: true, providerId: String(value), error: "", raw: body.slice(0, 300) };
   }
-  if (Number.isFinite(status) && status !== 200) {
-    return { ok: false, providerId: "", error: smsErrorMessage(status, "sms"), raw: body.slice(0, 300) };
+  // پیام واضح‌تر از خود پنل (مثل InvalidNumber) بر کد خام ترجیح دارد؛
+  // متن‌های عمومی مثل "Err" را نادیده بگیر و از کد عددی استفاده کن.
+  const providerText = String(data.StrRetStatus || "").trim();
+  const mapped = providerText ? REST_STATUS_TEXT[providerText] : "";
+  if (mapped) {
+    return { ok: false, providerId: "", error: mapped, raw: body.slice(0, 300) };
   }
-  const code = Number.isFinite(value) ? value : 0;
+  const code = Number.isFinite(value) ? value : Number.isFinite(status) ? status : 0;
   return { ok: false, providerId: "", error: smsErrorMessage(code, "sms"), raw: body.slice(0, 300) };
 }
+
+/** وضعیت‌های متنی پنل REST به فارسی */
+const REST_STATUS_TEXT: Record<string, string> = {
+  InvalidNumber: "شماره‌ی گیرنده یا خط فرستنده معتبر نیست",
+  InvalidSender: "خط فرستنده معتبر نیست",
+  NoCredit: "اعتبار پنل پیامک کافی نیست",
+  NotEnoughCredit: "اعتبار پنل پیامک کافی نیست",
+  BlackList: "شماره در لیست سیاه است",
+  UserIsBlocked: "حساب پنل مسدود است"
+};
 
 /** پاسخ کنسول REST: {recId} یا {status, message} */
 export function parseConsoleResponse(body: string): SmsResult {
@@ -188,15 +232,38 @@ export function parseConsoleResponse(body: string): SmsResult {
 
 export function buildSmsRequest(req: SmsRequest): { url: string; body: string; contentType: string } {
   const { transport } = req;
+  const mode: SmsMode = req.mode || (req.bodyId ? "pattern" : "otp");
+  // فقط ارقام: SendOtp پارامتر code را به‌صورت عدد ۳۲بیتی می‌خواند و متن کامل را ۵۰۰ می‌کند
+  const numericCode = String(req.text || "").replace(/\D/g, "").slice(0, 8);
+
   if (transport === "asmx") {
     const base = familyBaseUrl(req.baseUrl, "asmx");
+    if (mode === "pattern" && req.bodyId) {
+      // الگوی تأییدشده: متن در پنل است و فقط مقدار متغیر فرستاده می‌شود
+      const url = `${base.replace(/\/+$/, "")}/SendByBaseNumber`;
+      const params = new URLSearchParams({ username: req.username, password: req.password, text: req.text, to: req.to, bodyId: req.bodyId });
+      return { url, body: params.toString(), contentType: "application/x-www-form-urlencoded; charset=UTF-8" };
+    }
+    if (mode === "text") {
+      const url = `${base.replace(/\/+$/, "")}/SendSimpleSMS2`;
+      const params = new URLSearchParams({
+        username: req.username,
+        password: req.password,
+        from: req.from,
+        to: req.to,
+        text: req.text,
+        isflash: "false"
+      });
+      return { url, body: params.toString(), contentType: "application/x-www-form-urlencoded; charset=UTF-8" };
+    }
     const url = `${base.replace(/\/+$/, "")}/SendOtp`;
-    const params = new URLSearchParams({ username: req.username, password: req.password, from: req.from, to: req.to, code: req.text });
+    const params = new URLSearchParams({ username: req.username, password: req.password, from: req.from, to: req.to, code: numericCode });
     return { url, body: params.toString(), contentType: "application/x-www-form-urlencoded; charset=UTF-8" };
   }
+
   if (transport === "rest") {
     const base = familyBaseUrl(req.baseUrl, "rest");
-    if (req.bodyId) {
+    if (mode === "pattern" && req.bodyId) {
       const url = resolveSmsUrl(base, "BaseServiceNumber");
       const params = new URLSearchParams({
         username: req.username,
@@ -205,6 +272,11 @@ export function buildSmsRequest(req: SmsRequest): { url: string; body: string; c
         to: req.to,
         bodyId: req.bodyId
       });
+      return { url, body: params.toString(), contentType: "application/x-www-form-urlencoded; charset=UTF-8" };
+    }
+    if (mode === "otp") {
+      const url = resolveSmsUrl(base, "SendOtp");
+      const params = new URLSearchParams({ username: req.username, password: req.password, from: req.from, to: req.to, code: numericCode });
       return { url, body: params.toString(), contentType: "application/x-www-form-urlencoded; charset=UTF-8" };
     }
     const url = resolveSmsUrl(base, "SendSMS");
@@ -218,9 +290,11 @@ export function buildSmsRequest(req: SmsRequest): { url: string; body: string; c
     });
     return { url, body: params.toString(), contentType: "application/x-www-form-urlencoded; charset=UTF-8" };
   }
-  // console — کلید API در مسیر
-  const base = familyBaseUrl(req.baseUrl, "console");
-  const url = `${base}/${encodeURIComponent(req.apiKey || req.password)}`;
+
+  // console — کلید API در مسیر؛ کلید هرگز نباید با اسلش اضافه تکرار شود
+  const base = familyBaseUrl(req.baseUrl, "console").replace(/\/+$/, "");
+  const key = String(req.apiKey || req.password || "").trim();
+  const url = `${base}/${encodeURIComponent(key)}`;
   return {
     url,
     body: JSON.stringify({ from: req.from, to: req.to, text: req.text }),
