@@ -13,8 +13,9 @@ import { ArrowUpRight, Sparkles, ListTodo, FilePlus2 } from "lucide-react";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "داشبورد" };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ forbidden?: string }> }) {
   const user = await requireUser("/dashboard");
+  const params = await searchParams;
   const [record, settings, ai] = await Promise.all([
     prisma.workspace.findUnique({ where: { userId: user.id } }),
     getSettings(),
@@ -39,6 +40,15 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-[1180px] px-3 py-5 sm:px-5">
+      {params.forbidden ? (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-xl border border-[var(--warn)]/40 bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] px-3.5 py-2.5 text-[12.5px] leading-6"
+        >
+          <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[var(--warn)] text-[10px] font-bold text-black">!</span>
+          <span>دسترسی به پنل مدیریت برای این حساب مجاز نیست. اگر فکر می‌کنی اشتباهی رخ داده، با پشتیبانی تماس بگیر.</span>
+        </div>
+      ) : null}
       <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="kicker">{jalaliLabel(today, true, true)}</p>
