@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Badge, Select } from "@/components/ui/field";
 import { useWorkspace } from "@/components/app/workspace-provider";
-import { buildReport, reportToCsv, type EngineCtx } from "@/lib/engine/report";
+import { buildReport, reportToCsv } from "@/lib/engine/report";
 import { faDigits, jalaliISO, todayJalali } from "@/lib/fa";
 import { uid } from "@/lib/workspace";
 import type { ReportItem, ReportSection, Settings } from "@/lib/types";
@@ -15,8 +15,10 @@ export function PreviewPanel() {
   const { data, setData } = useWorkspace();
   const [busy, setBusy] = React.useState(false);
 
-  const ctx: EngineCtx = { settings: data.settings, tasks: data.tasks, projects: data.projects, rules: data.rules };
-  const report = React.useMemo(() => buildReport(ctx), [data.settings, data.tasks, data.projects, data.rules]);
+  const report = React.useMemo(
+    () => buildReport({ settings: data.settings, tasks: data.tasks, projects: data.projects, rules: data.rules }),
+    [data.settings, data.tasks, data.projects, data.rules]
+  );
 
   function saveToHistory() {
     setData((draft) => ({
