@@ -100,9 +100,13 @@ export async function saveSettings(patch: Partial<AppSettings>): Promise<AppSett
   return merged;
 }
 
-/** خطای سمت سرور برای نمایش در فرم ادمین */
 export function smsPasswordConfigured(settings: AppSettings): boolean {
   return Boolean(settings.smsPasswordEnc);
+}
+
+/** آیا سرویس پیامک واقعاً آماده است؟ UI از همین برای نمایش هشدار استفاده می‌کند. */
+export function smsReady(settings: AppSettings): boolean {
+  return settings.smsEnabled && Boolean(settings.smsUsername) && Boolean(settings.smsPasswordEnc) && Boolean(settings.smsFrom);
 }
 
 export function smsPasswordPlain(settings: AppSettings): string {

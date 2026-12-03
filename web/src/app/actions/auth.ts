@@ -36,7 +36,12 @@ export async function requestLoginCode(formData: FormData): Promise<ActionResult
   const purpose = formData.get("purpose") === "RESET" ? "RESET" : "LOGIN";
   const meta = await clientMeta();
   const result = await requestOtp(parsed.data, purpose, meta.ip);
-  if (!result.ok) return { ok: false, message: result.message };
+  if (!result.ok) {
+    if (result.retryAfter) {
+      return { ok: false, message: result.message, data: { ttl: result.ttl } };
+    }
+    return { ok: false, message: result.message };
+  }
   return { ok: true, message: result.message, data: { ttl: result.ttl, devCode: result.devCode } };
 }
 

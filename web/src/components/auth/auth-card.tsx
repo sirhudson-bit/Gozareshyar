@@ -17,7 +17,15 @@ function latinDigits(value: string) {
     .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
 }
 
-export function AuthCard({ initialMode = "login", next = "/dashboard" }: { initialMode?: "login" | "register"; next?: string }) {
+export function AuthCard({
+  initialMode = "login",
+  next = "/dashboard",
+  smsUnavailable = false
+}: {
+  initialMode?: "login" | "register";
+  next?: string;
+  smsUnavailable?: boolean;
+}) {
   const router = useRouter();
   const [tab, setTab] = React.useState<"code" | "password">("code");
   const [phase, setPhase] = React.useState<"phone" | "code" | "reset">("phone");
@@ -172,6 +180,16 @@ export function AuthCard({ initialMode = "login", next = "/dashboard" }: { initi
                 ورود با رمز
               </TabsTrigger>
             </TabsList>
+
+            {smsUnavailable ? (
+              <div className="mb-3 flex items-start gap-2 rounded-xl border border-[var(--warn)]/35 bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] px-3 py-2.5 text-[12px] leading-6">
+                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warn)]" />
+                <span>
+                  ارسال پیامک هنوز روی این نصب فعال نشده است. اگر رمز داری از تب «ورود با رمز» استفاده کن؛
+                  در غیر این صورت با پشتیبانی تماس بگیر.
+                </span>
+              </div>
+            ) : null}
 
             <TabsContent value="code">
               {phase === "phone" ? (

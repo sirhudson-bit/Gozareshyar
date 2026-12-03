@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getSettings, publicSettings } from "@/lib/settings";
+import { getSettings, publicSettings, smsReady } from "@/lib/settings";
 import { AuthCard } from "@/components/auth/auth-card";
 import { ThemeToggle } from "@/components/theme-toggle";
 
@@ -72,7 +72,11 @@ export default async function LoginPage({
         </div>
 
         <div className="flex justify-center lg:justify-end">
-          <AuthCard initialMode={params.mode === "register" ? "register" : "login"} next={next} />
+          <AuthCard
+            initialMode={params.mode === "register" ? "register" : "login"}
+            next={next}
+            smsUnavailable={!smsReady(settings)}
+          />
         </div>
       </main>
     </div>
