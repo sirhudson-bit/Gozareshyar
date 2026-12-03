@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { getSettings, publicSettings } from "@/lib/settings";
 import { Sidebar } from "@/components/shell/sidebar";
+import { BottomNav } from "@/components/shell/bottom-nav";
 import { faDigits } from "@/lib/fa";
 
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
@@ -22,7 +23,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
       {/* فاصله‌ی سایدبار فقط روی همین ستون است تا فوتر هم‌تراز محتوا بماند و main باریک نشود */}
       <div className="flex min-h-screen min-w-0 flex-col lg:pr-64">
-        <main id="panel-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
+        {/* نوار پایین موبایل ~۴.۲rem + safe-area؛ بدون این فاصله آخرین کارت زیر آن گم می‌شود */}
+        <main id="panel-content" className="min-w-0 flex-1 pb-[calc(4.2rem+env(safe-area-inset-bottom)+0.5rem)] lg:pb-0">
           {children}
         </main>
 
@@ -39,6 +41,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           </Link>
         </footer>
       </div>
+
+      <BottomNav user={user} />
     </div>
   );
 }

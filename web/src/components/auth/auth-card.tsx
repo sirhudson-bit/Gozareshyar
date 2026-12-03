@@ -97,6 +97,8 @@ export function AuthCard({
         return;
       }
       toast.success(mode === "register" ? "حساب ساخته شد؛ خوش آمدی." : "خوش برگشتی.");
+      // مقصد را کاربر انتخاب می‌کند: ?next= مقدم است؛ ادمین تازه‌وارد هم مستقیم به میز کار می‌رود
+      // (پیش‌تر همهٔ ادمین‌ها بی‌اجازه به /admin پرت می‌شدند).
       router.replace(result.data?.next || "/dashboard");
       router.refresh();
     } finally {

@@ -18,6 +18,7 @@ import {
   Loader2,
   Wand2
 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Badge, Input, Label, Select, Textarea, FieldHint } from "@/components/ui/field";
 import { Dialog, DialogContent, DialogFooter, DialogHeader } from "@/components/ui/dialog";
@@ -38,7 +39,16 @@ export function TasksPanel() {
   const { data, setData } = useWorkspace();
   const [quick, setQuick] = React.useState("");
   const [search, setSearch] = React.useState("");
-  const [filter, setFilter] = React.useState<"all" | TaskStatus>("all");
+  const searchParams = useSearchParams();
+  // لینک‌های داشبورد با ?filter=blocked می‌آیند؛ مقدار نامعتبر به «همه» برمی‌گردد
+  const filterParam = searchParams.get("filter");
+  const initialFilter: "all" | TaskStatus =
+    filterParam && ["done", "doing", "blocked", "planned"].includes(filterParam) ? (filterParam as TaskStatus) : "all";
+  const [filter, setFilter] = React.useState<"all" | TaskStatus>(initialFilter);
+
+  React.useEffect(() => {
+    setFilter(initialFilter);
+  }, [initialFilter]);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const [editing, setEditing] = React.useState<Task | null>(null);
   const [importOpen, setImportOpen] = React.useState(false);

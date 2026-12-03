@@ -95,6 +95,32 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             {report ? <Badge tone="brand">{report.template === "brief" ? "خلاصه" : report.template === "admin" ? "اداری" : "روزانه"}</Badge> : null}
           </div>
 
+          {/* قدم بعدی: جای آمار خالی، کاربر می‌داند دقیقاً چه کاری انجام دهد */}
+          {stats.total > 0 && (stats.blocked > 0 || warnings > 0) ? (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--warn)]/35 bg-[color-mix(in_srgb,var(--warn)_10%,transparent)] px-3 py-2.5">
+              <p className="min-w-0 text-[12px] leading-6">
+                <b>{faDigits(stats.blocked + warnings)} مورد</b> نیاز به رسیدگی دارد تا گزارش بدون هشدار ارسال شود.
+              </p>
+              <Button asChild variant="secondary" size="sm">
+                <Link href={stats.blocked > 0 ? "/app?tab=tasks&filter=blocked" : "/app?tab=tasks"}>
+                  رسیدگی
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
+          ) : null}
+
+          {stats.total > 0 && stats.hours === 0 ? (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-2.5">
+              <p className="min-w-0 text-[12px] leading-6 text-[var(--ink-2)]">
+                هنوز ساعتی ثبت نکرده‌ای؛ با آن، گزارش دقیق‌تر و قابل اتکاتر می‌شود.
+              </p>
+              <Button asChild variant="ghost" size="sm">
+                <Link href="/app?tab=tasks">افزودن ساعت</Link>
+              </Button>
+            </div>
+          ) : null}
+
           {!stats.total ? (
             <div className="rounded-xl border border-dashed border-[var(--line)] px-4 py-8 text-center">
               <p className="text-[13px] font-bold">میز کار خالی است.</p>

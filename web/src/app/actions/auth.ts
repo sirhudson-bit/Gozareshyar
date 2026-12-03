@@ -45,7 +45,7 @@ export async function requestLoginCode(formData: FormData): Promise<ActionResult
   return { ok: true, message: result.message, data: { ttl: result.ttl, devCode: result.devCode } };
 }
 
-export async function verifyLoginCode(formData: FormData): Promise<ActionResult<{ next: string; isNewUser: boolean }>> {
+export async function verifyLoginCode(formData: FormData): Promise<ActionResult<{ next: string; isNewUser: boolean; isAdmin: boolean }>> {
   const phone = phoneSchema.safeParse(String(formData.get("phone") || ""));
   const code = codeSchema.safeParse(String(formData.get("code") || ""));
   if (!phone.success) return { ok: false, message: phone.error.issues[0].message };
@@ -59,7 +59,7 @@ export async function verifyLoginCode(formData: FormData): Promise<ActionResult<
   const next = safeNext(String(formData.get("next") || ""));
   return {
     ok: true,
-    data: { next: user?.role === "ADMIN" && next === "/dashboard" ? "/admin" : next, isNewUser: result.isNewUser }
+    data: { next, isNewUser: result.isNewUser, isAdmin: user?.role === "ADMIN" }
   };
 }
 
@@ -73,7 +73,7 @@ export async function loginWithPassword(formData: FormData): Promise<ActionResul
   if (!result.ok) return { ok: false, message: result.message };
   const user = await prisma.user.findUnique({ where: { id: result.userId } });
   const next = safeNext(String(formData.get("next") || ""));
-  return { ok: true, data: { next: user?.role === "ADMIN" && next === "/dashboard" ? "/admin" : next } };
+  return { ok: true, data: { next } };
 }
 
 export async function resetPasswordAction(
