@@ -2,9 +2,16 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 
-/** پاک‌سازی داده‌ی تست و آماده‌سازی تنظیمات برای تحویل نهایی. */
+/**
+ * آماده‌سازی نهایی نصب تولید:
+ *  1) حذف حساب‌های آزمایشی (اختیاری، با TEST_PHONES)
+ *  2) اطمینان از نقش ADMIN برای شماره‌ی داده‌شده
+ *  3) تنظیم پیش‌فرض‌های امن: پیامک خاموش، dev mode خاموش، هوش مصنوعی روشن، حمایت روشن
+ *
+ *   ADMIN_PHONE=0912xxxxxxx TEST_PHONES=0912aaaaaaa npx tsx prisma/prepare-production.ts
+ */
 async function main() {
-  const testPhones = ["09121112233"];
+  const testPhones = (process.env.TEST_PHONES || "").split(",").map((value) => value.trim()).filter(Boolean);
   for (const phone of testPhones) {
     const user = await prisma.user.findUnique({ where: { phone } });
     if (!user) continue;
@@ -12,12 +19,9 @@ async function main() {
     console.log("deleted test user", phone);
   }
 
-  const admin = await prisma.user.findUnique({ where: { phone: "09120000000" } });
-  if (admin) {
-    await prisma.user.update({
-      where: { id: admin.id },
-      data: { role: "ADMIN", isActive: true, name: admin.name || "مدیر سامانه" }
-    });
+  const adminPhone = process.env.ADMIN_PHONE;
+  if (adminPhone) {
+    const admin = await prisma.user.update({ where: { phone: adminPhone }, data: { role: "ADMIN", isActive: true } });
     console.log("admin confirmed:", admin.phone);
   }
 
@@ -29,9 +33,6 @@ async function main() {
     smsDevMode: false,
     aiEnabled: true,
     donationEnabled: true,
-    donationTitle: "برای من قهوه بخر",
-    donationText:
-      "گزارش‌یار رایگان است و رایگان می‌ماند. اگر برایت مفید بود، با یک قهوه از ادامه‌ی توسعه‌اش حمایت کن.",
     aiTrialDays: 3
   };
   await prisma.setting.upsert({
