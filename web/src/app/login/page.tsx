@@ -45,7 +45,7 @@ export default async function LoginPage({
 
       <main className="relative z-10 mx-auto grid min-h-[calc(100vh-4rem)] max-w-6xl items-center gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1fr_auto]">
         <div className="hidden lg:block">
-          <h2 className="display-2 max-w-md">
+          <h2 className="display-2 max-w-md" style={{ textWrap: "balance" }}>
             گزارش روزانه‌ات را از همین‌جا شروع کن
           </h2>
           <p className="lede mt-3 max-w-md">

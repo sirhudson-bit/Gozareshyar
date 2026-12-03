@@ -27,7 +27,7 @@ export function AuthCard({
   smsUnavailable?: boolean;
 }) {
   const router = useRouter();
-  const [tab, setTab] = React.useState<"code" | "password">("code");
+  const [tab, setTab] = React.useState<"code" | "password">(smsUnavailable ? "password" : "code");
   const [phase, setPhase] = React.useState<"phone" | "code" | "reset">("phone");
   const [mode, setMode] = React.useState<"login" | "register" | "reset">(initialMode === "register" ? "register" : "login");
 
@@ -208,10 +208,19 @@ export function AuthCard({
                   />
                   <FieldHint>پیامک فقط برای ورود و تأیید شماره استفاده می‌شود.</FieldHint>
                   <FieldError>{error}</FieldError>
-                  <Button type="submit" variant="primary" size="lg" className="mt-4 w-full" disabled={pending}>
+                  <Button type="submit" variant="primary" size="lg" className="mt-4 w-full" disabled={pending || smsUnavailable}>
                     {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                     دریافت کد تأیید
                   </Button>
+                  {smsUnavailable ? (
+                    <button
+                      type="button"
+                      className="mt-2 w-full text-center text-[12.5px] font-semibold text-[var(--brand)]"
+                      onClick={() => setTab("password")}
+                    >
+                      رفتن به ورود با رمز
+                    </button>
+                  ) : null}
                 </form>
               ) : (
                 <form onSubmit={onVerifyCode} noValidate>
