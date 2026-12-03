@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/vazirmatn";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
+import { getSettings } from "@/lib/settings";
 
 export const metadata: Metadata = {
   title: {
@@ -30,11 +31,27 @@ export const viewport: Viewport = {
 
 const themeScript = `(function(){try{var m=document.cookie.match(/(?:^|; )gy_theme=([^;]+)/);var t=m?decodeURIComponent(m[1]):null;if(!t){try{t=localStorage.getItem('gy_theme')}catch(e){}}document.documentElement.setAttribute('data-theme', t==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`;
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/** فونت بارگذاری‌شده از پنل مدیریت؛ در صورت وجود، از Vazirmatn هم جلوتر می‌نشیند. */
+async function customFont() {
+  const settings = await getSettings();
+  if (!settings.brandFontAssetKey) return null;
+  const family = (settings.brandFontName || "BrandFont").replace(/["'<>]/g, "").slice(0, 60) || "BrandFont";
+  return {
+    family,
+    css: [
+      `@font-face{font-family:"${family}";src:url("/api/font") format("woff2"),url("/api/font") format("woff"),url("/api/font") format("truetype");font-weight:100 900;font-style:normal;font-display:swap;}`,
+      `:root{--font-sans:"${family}", "Vazirmatn Variable", "Vazirmatn", "Segoe UI", Tahoma, sans-serif;}`
+    ].join("\n")
+  };
+}
+
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const font = await customFont();
   return (
     <html lang="fa" dir="rtl" data-theme="dark" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {font ? <style dangerouslySetInnerHTML={{ __html: font.css }} /> : null}
       </head>
       <body>
         {children}

@@ -30,6 +30,11 @@ export type AppSettings = {
   donationQuickAmounts: string;
   otpTtlSeconds: number;
   broadcastEnabled: boolean;
+  /** فونت بارگذاری‌شده از پنل مدیریت؛ خالی یعنی فونت پیش‌فرض */
+  brandFontAssetKey: string;
+  brandFontName: string;
+  /** Groq / GapGPT / هر ارائه‌دهندهٔ سازگار با OpenAI */
+  aiProvider: string;
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -45,8 +50,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   smsBodyId: "",
   smsDevMode: false,
   aiEnabled: true,
-  aiUrl: process.env.AI_URL || "https://api.openai.com/v1",
-  aiModel: process.env.AI_MODEL || "gpt-5-mini",
+  aiProvider: "gapgpt",
+  aiUrl: process.env.AI_URL || "https://api.gapgpt.ir/v1",
+  aiModel: process.env.AI_MODEL || "gapgpt-deepseek-v4.1-flash",
   aiKeyEnc: process.env.AI_KEY ? encryptSecret(process.env.AI_KEY) : "",
   aiTrialDays: Number(process.env.AI_TRIAL_DAYS || 3),
   donationEnabled: true,
@@ -57,7 +63,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   donationCardHolder: "",
   donationQuickAmounts: "50000,100000,200000",
   otpTtlSeconds: 120,
-  broadcastEnabled: true
+  broadcastEnabled: true,
+  brandFontAssetKey: "",
+  brandFontName: ""
 };
 
 const SETTINGS_KEY = "app";
@@ -85,8 +93,14 @@ function coerce(raw: unknown): AppSettings {
 }
 
 export async function getSettings(): Promise<AppSettings> {
-  const row = await prisma.setting.findUnique({ where: { key: SETTINGS_KEY } });
-  return coerce(row ? row.value : {});
+  // اگر دیتابیس در دسترس نباشد (مثلاً مرحلهٔ build یا قطعی موقت)، پیش‌فرض‌ها برمی‌گردند
+  // تا لندینگ/صفحات عمومی سفید نشوند.
+  try {
+    const row = await prisma.setting.findUnique({ where: { key: SETTINGS_KEY } });
+    return coerce(row ? row.value : {});
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
 }
 
 export async function saveSettings(patch: Partial<AppSettings>): Promise<AppSettings> {

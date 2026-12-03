@@ -8,7 +8,7 @@ import type { WorkspaceData } from "@/lib/types";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
-type WorkspaceContextValue = {
+export type WorkspaceContextValue = {
   data: WorkspaceData;
   setData: (updater: (draft: WorkspaceData) => WorkspaceData) => void;
   saveState: SaveState;

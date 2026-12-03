@@ -131,3 +131,13 @@ model Donation {
 
   @@index([createdAt])
 }
+
+/// فایل‌های دودویی کوچک (فونت بارگذاری‌شده از پنل مدیریت)
+model Asset {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+}

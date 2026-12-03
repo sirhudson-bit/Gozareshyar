@@ -10,6 +10,8 @@ import { normalizePhone } from "@/lib/sms/melipayamak";
 import { sendSms } from "@/lib/sms/service";
 import { buildSmsRequest, familyBaseUrl, parseAsmxResponse, parseConsoleResponse, parseRestResponse, resolveSmsUrl } from "@/lib/sms/melipayamak";
 import { hashPassword, validatePassword } from "@/lib/password";
+import { describeAiError, probeAi, type AiProbeStep } from "@/lib/ai";
+import { aiModelsEndpoint } from "@/lib/ai/providers";
 import { revokeAllSessions } from "@/lib/auth/session";
 import { sanitizeWorkspace } from "@/lib/workspace";
 
@@ -30,10 +32,9 @@ async function audit(actorId: string, action: string, meta?: Record<string, unkn
 
 /* ------------------------------ پیامک ------------------------------ */
 
+/* هر فرم اسکیمای خودش را دارد: فیلدهای فرم عمومی نباید ذخیرهٔ پیامک را بشکنند
+   (باگ «String must contain at least 2 character(s)» دقیقاً همین بود). */
 const smsSchema = z.object({
-  siteName: z.string().min(2).max(60),
-  siteTagline: z.string().max(120),
-  supportPhone: z.string().max(30),
   smsEnabled: z.boolean(),
   smsTransport: z.enum(["console", "rest", "asmx"]),
   smsUsername: z.string().max(120),
@@ -43,25 +44,34 @@ const smsSchema = z.object({
   smsDevMode: z.boolean()
 });
 
+function readSmsForm(formData: FormData) {
+  return {
+    smsEnabled: formData.get("smsEnabled") === "on",
+    smsTransport: String(formData.get("smsTransport") || "asmx"),
+    smsUsername: String(formData.get("smsUsername") || "").trim(),
+    smsFrom: String(formData.get("smsFrom") || "").trim(),
+    smsBaseUrl: String(formData.get("smsBaseUrl") || "").trim(),
+    smsBodyId: String(formData.get("smsBodyId") || "").trim(),
+    smsDevMode: formData.get("smsDevMode") === "on"
+  };
+}
+
 export async function saveSmsSettings(formData: FormData): Promise<AdminResult> {
   const guard = await requireAdminAction();
   if (!guard.ok) return { ok: false, message: guard.message };
 
-  const parsed = smsSchema.safeParse({
-    siteName: String(formData.get("siteName") || ""),
-    siteTagline: String(formData.get("siteTagline") || ""),
-    supportPhone: String(formData.get("supportPhone") || ""),
-    smsEnabled: formData.get("smsEnabled") === "on",
-    smsTransport: String(formData.get("smsTransport") || "asmx"),
-    smsUsername: String(formData.get("smsUsername") || ""),
-    smsFrom: String(formData.get("smsFrom") || ""),
-    smsBaseUrl: String(formData.get("smsBaseUrl") || ""),
-    smsBodyId: String(formData.get("smsBodyId") || ""),
-    smsDevMode: formData.get("smsDevMode") === "on"
-  });
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0].message };
+  const raw = readSmsForm(formData);
+  if (raw.smsTransport === "custom") return { ok: false, message: "نوع اتصال انتخاب‌شده پشتیبانی نمی‌شود." };
+  const parsed = smsSchema.safeParse(raw);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { ok: false, message: `${fieldLabel(issue.path[0])}: ${issue.message}` };
+  }
+  if (parsed.data.smsEnabled && !parsed.data.smsUsername) {
+    return { ok: false, message: "برای فعال‌کردن سرویس، نام کاربری پنل پیامک لازم است." };
+  }
 
-  const password = String(formData.get("smsPassword") || "");
+  const password = String(formData.get("smsPassword") || "").trim();
   const patch: Partial<AppSettings> = { ...parsed.data };
   if (password) patch.smsPasswordEnc = encryptSecret(password);
 
@@ -71,21 +81,39 @@ export async function saveSmsSettings(formData: FormData): Promise<AdminResult> 
   return { ok: true, message: "تنظیمات پیامک ذخیره شد." };
 }
 
+function fieldLabel(path: PropertyKey | undefined): string {
+  const labels: Record<string, string> = {
+    smsUsername: "نام کاربری",
+    smsFrom: "خط فرستنده",
+    smsBaseUrl: "نشانی پایه",
+    smsBodyId: "شناسهٔ الگو",
+    smsTransport: "نوع اتصال"
+  };
+  return labels[String(path || "")] || "مقدار نامعتبر";
+}
+
 export async function saveAiSettings(formData: FormData): Promise<AdminResult> {
   const guard = await requireAdminAction();
   if (!guard.ok) return { ok: false, message: guard.message };
 
   const aiTrialDays = Number(formData.get("aiTrialDays") || 3);
+  const provider = String(formData.get("aiProvider") || "gapgpt");
+  const baseUrl = String(formData.get("aiUrl") || "").trim();
+  const model = String(formData.get("aiModel") || "").trim();
+  if (!baseUrl) return { ok: false, message: "نشانی سرویس هوش مصنوعی را وارد کن." };
+  if (!model) return { ok: false, message: "نام مدل را انتخاب یا وارد کن." };
+
   const patch: Partial<AppSettings> = {
     aiEnabled: formData.get("aiEnabled") === "on",
-    aiUrl: String(formData.get("aiUrl") || "https://api.openai.com/v1"),
-    aiModel: String(formData.get("aiModel") || "gpt-5-mini"),
+    aiProvider: provider,
+    aiUrl: baseUrl,
+    aiModel: model,
     aiTrialDays: Number.isFinite(aiTrialDays) ? Math.max(0, Math.min(60, aiTrialDays)) : 3
   };
-  const key = String(formData.get("aiKey") || "");
+  const key = String(formData.get("aiKey") || "").trim();
   if (key) patch.aiKeyEnc = encryptSecret(key);
   await saveSettings(patch);
-  await audit(guard.userId, "settings.ai.save");
+  await audit(guard.userId, "settings.ai.save", { provider, model });
   revalidatePath("/admin/settings");
   return { ok: true, message: "تنظیمات هوش مصنوعی ذخیره شد." };
 }
@@ -156,19 +184,43 @@ export async function sendTestSms(formData: FormData): Promise<AdminResult<{ sta
 
 export type DiagnosticsStep = { key: string; label: string; ok: boolean | null; detail: string };
 
-export async function runSmsDiagnostics(): Promise<AdminResult<{ steps: DiagnosticsStep[] }>> {
+export async function runSmsDiagnostics(formData?: FormData): Promise<AdminResult<{ steps: DiagnosticsStep[] }>> {
   const guard = await requireAdminAction();
   if (!guard.ok) return { ok: false, message: guard.message };
 
-  const settings = await getSettings();
+  const saved = await getSettings();
+  // مقادیر فرم (ذخیره‌نشده) اولویت دارند تا تست قبل از «ذخیره» هم معنا داشته باشد
+  const form = formData ? readSmsForm(formData) : null;
+  const formPassword = formData ? String(formData.get("smsPassword") || "").trim() : "";
+  const settings: AppSettings = {
+    ...saved,
+    ...(form
+      ? {
+          smsEnabled: form.smsEnabled,
+          smsTransport: form.smsTransport as AppSettings["smsTransport"],
+          smsUsername: form.smsUsername,
+          smsFrom: form.smsFrom,
+          smsBaseUrl: form.smsBaseUrl,
+          smsBodyId: form.smsBodyId,
+          smsDevMode: form.smsDevMode
+        }
+      : {}),
+    ...(formPassword ? { smsPasswordEnc: encryptSecret(formPassword) } : {})
+  };
+
   const steps: DiagnosticsStep[] = [];
-  const password = smsPasswordPlain(settings);
+  // رمز ممکن است از فرم آمده باشد و رمزنگاری‌شده ذخیره نشده باشد
+  const password = formPassword || smsPasswordPlain(saved);
 
   steps.push({
     key: "config",
     label: "پیکربندی",
     ok: Boolean(settings.smsUsername && password && settings.smsFrom),
-    detail: settings.smsUsername ? (password ? `کاربر: ${settings.smsUsername} · خط: ${settings.smsFrom}` : "رمز وب‌سرویس تنظیم نشده") : "نام کاربری تنظیم نشده"
+    detail: !settings.smsUsername
+      ? "نام کاربری پنل پیامک خالی است (اگر تازه وارد کرده‌ای، یک‌بار ذخیره کن یا همان‌جا تست بگیر)"
+      : !password
+        ? "رمز وب‌سرویس تنظیم نشده"
+        : `کاربر: ${settings.smsUsername} · خط: ${settings.smsFrom} · منبع: ${formData ? "فرم (قبل از ذخیره)" : "تنظیمات ذخیره‌شده"}`
   });
   steps.push({ key: "transport", label: "نوع اتصال", ok: true, detail: settings.smsTransport.toUpperCase() });
 
@@ -377,4 +429,115 @@ export async function adminAiInfo(): Promise<AdminResult<{ hasKey: boolean; pass
   if (!guard.ok) return { ok: false, message: guard.message };
   const settings = await getSettings();
   return { ok: true, data: { hasKey: Boolean(aiKeyPlain(settings)), passwordSet: Boolean(smsPasswordPlain(settings)) } };
+}
+
+/* --------------------------- هوش مصنوعی · تست --------------------------- */
+
+export async function testAiConnection(formData?: FormData): Promise<AdminResult<{ steps: AiProbeStep[] }>> {
+  const guard = await requireAdminAction();
+  if (!guard.ok) return { ok: false, message: guard.message };
+
+  const result = await probeAi({
+    baseUrl: formData ? String(formData.get("aiUrl") || "").trim() || undefined : undefined,
+    model: formData ? String(formData.get("aiModel") || "").trim() || undefined : undefined,
+    apiKey: formData ? String(formData.get("aiKey") || "").trim() || undefined : undefined
+  });
+  await audit(guard.userId, "ai.test", { steps: result.steps.map((step) => ({ key: step.key, ok: step.ok })) });
+  revalidatePath("/admin/settings");
+  return { ok: result.ok, data: { steps: result.steps }, message: result.ok ? "اتصال هوش مصنوعی سالم است." : "اتصال برقرار نشد؛ جزئیات را ببین." };
+}
+
+export async function listAiModels(formData?: FormData): Promise<AdminResult<{ models: string[] }>> {
+  const guard = await requireAdminAction();
+  if (!guard.ok) return { ok: false, message: guard.message };
+  const settings = await getSettings();
+  const baseUrl = (formData ? String(formData.get("aiUrl") || "") : "") || settings.aiUrl;
+  const key = (formData ? String(formData.get("aiKey") || "") : "") || aiKeyPlain(settings);
+  if (!key) return { ok: false, message: "کلید API تنظیم نشده است." };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    const response = await fetch(aiModelsEndpoint(baseUrl), {
+      headers: { Authorization: `Bearer ${key}` },
+      signal: controller.signal,
+      cache: "no-store"
+    });
+    const body = await response.text();
+    clearTimeout(timer);
+    if (!response.ok) return { ok: false, message: describeAiError(response.status, body) };
+    const data = JSON.parse(body) as { data?: { id?: string }[] };
+    const models = (data.data || []).map((entry) => String(entry.id || "")).filter(Boolean).sort();
+    return { ok: true, data: { models }, message: `${models.length} مدل در دسترس` };
+  } catch {
+    return { ok: false, message: "دریافت فهرست مدل‌ها انجام نشد." };
+  }
+}
+
+/* ------------------------------ کاربران ------------------------------ */
+
+export type EditableUser = {
+  id: string;
+  phone: string;
+  name: string;
+  role: "USER" | "ADMIN";
+  isActive: boolean;
+  note?: string;
+  aiAccessUntil: string | null;
+  aiBlocked: boolean;
+};
+
+export async function updateUserProfile(input: {
+  userId: string;
+  name: string;
+  phone: string;
+  role: "USER" | "ADMIN";
+  isActive: boolean;
+  aiAccessUntil?: string | null;
+}): Promise<AdminResult<{ phone: string }>> {
+  const guard = await requireAdminAction();
+  if (!guard.ok) return { ok: false, message: guard.message };
+
+  const phone = normalizePhone(input.phone);
+  if (!phone) return { ok: false, message: "شمارهٔ موبایل معتبر نیست." };
+  const name = String(input.name || "").trim().slice(0, 80);
+  if (input.role !== "USER" && input.role !== "ADMIN") return { ok: false, message: "نقش نامعتبر است." };
+
+  const target = await prisma.user.findUnique({ where: { id: input.userId } });
+  if (!target) return { ok: false, message: "کاربر پیدا نشد." };
+
+  // تعویض شماره نباید با حساب دیگری تصادم کند
+  if (phone !== target.phone) {
+    const clash = await prisma.user.findUnique({ where: { phone } });
+    if (clash) return { ok: false, message: "این شماره برای حساب دیگری ثبت شده است." };
+  }
+  // ادمین نباید نقش خودش را بگیرد یا خودش را تعلیق کند
+  if (input.userId === guard.userId && (input.role !== "ADMIN" || !input.isActive)) {
+    return { ok: false, message: "نمی‌توانی نقش یا وضعیت حساب خودت را حذف کنی." };
+  }
+
+  let aiAccessUntil: Date | null | undefined;
+  if (input.aiAccessUntil === null) aiAccessUntil = null;
+  else if (typeof input.aiAccessUntil === "string" && input.aiAccessUntil) {
+    const parsed = new Date(input.aiAccessUntil);
+    if (Number.isNaN(parsed.getTime())) return { ok: false, message: "تاریخ دسترسی هوش مصنوعی معتبر نیست." };
+    aiAccessUntil = parsed;
+  }
+
+  await prisma.user.update({
+    where: { id: input.userId },
+    data: {
+      name,
+      phone,
+      role: input.role,
+      isActive: input.isActive,
+      ...(aiAccessUntil === undefined ? {} : { aiAccessUntil }),
+      ...(input.isActive ? {} : {})
+    }
+  });
+  if (!input.isActive) await revokeAllSessions(input.userId);
+  if (phone !== target.phone) await revokeAllSessions(input.userId);
+
+  await audit(guard.userId, "user.update", { userId: input.userId, phoneChanged: phone !== target.phone });
+  revalidatePath("/admin/users");
+  return { ok: true, message: "اطلاعات کاربر به‌روزرسانی شد.", data: { phone } };
 }

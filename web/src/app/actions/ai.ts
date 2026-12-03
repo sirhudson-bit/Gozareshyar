@@ -31,7 +31,7 @@ export async function rewriteTitles(input: {
     };
   }
 
-  const result = await rewriteWithAi({ userId: user.id, tasks: input.tasks, instructions: input.instructions });
+  const result = await rewriteWithAi({ tasks: input.tasks, instructions: input.instructions });
   if (!result.ok) return { ok: false, message: result.message };
   return { ok: true, items: result.items, daysLeft: status.daysLeft };
 }

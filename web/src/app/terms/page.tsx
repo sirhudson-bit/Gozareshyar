@@ -3,6 +3,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getSettings } from "@/lib/settings";
 
 export const metadata = { title: "شرایط استفاده" };
+export const dynamic = "force-dynamic";
 
 export default async function TermsPage() {
   const settings = await getSettings();

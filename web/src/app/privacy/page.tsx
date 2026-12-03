@@ -3,6 +3,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { getSettings } from "@/lib/settings";
 
 export const metadata = { title: "حریم خصوصی" };
+export const dynamic = "force-dynamic";
 
 export default async function PrivacyPage() {
   const settings = await getSettings();

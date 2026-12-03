@@ -26,9 +26,17 @@ export function WorkspaceClient({ initial }: { initial: WorkspaceData }) {
 function WorkspaceShell() {
   const router = useRouter();
   const params = useSearchParams();
-  const initialTab = (params.get("tab") as TabKey) || "tasks";
-  const [tab, setTab] = React.useState<TabKey>(["tasks", "preview", "history", "rules"].includes(initialTab) ? initialTab : "tasks");
+  const urlTab = params.get("tab");
+  const normalized: TabKey = (["tasks", "preview", "history", "rules"] as const).includes(urlTab as TabKey)
+    ? (urlTab as TabKey)
+    : "tasks";
+  const [tab, setTab] = React.useState<TabKey>(normalized);
   const { data, saveState, lastSavedAt, saveNow, dirty } = useWorkspace();
+
+  // لینک‌های سایدبار با ?tab=… می‌آیند؛ state باید با URL هم‌گام بماند
+  React.useEffect(() => {
+    setTab(normalized);
+  }, [normalized]);
 
   const today = todayJalali();
 

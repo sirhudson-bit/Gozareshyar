@@ -4,16 +4,22 @@ import { getSettings, smsPasswordConfigured } from "@/lib/settings";
 import { SettingsClient } from "@/components/admin/settings-client";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "تنظیمات" };
+export const metadata = { title: "تنظیمات سامانه" };
 
 export default async function AdminSettingsPage() {
   await requireAdmin();
   const settings = await getSettings();
 
-  const recentSms = await prisma.smsLog.findMany({ orderBy: { createdAt: "desc" }, take: 8 });
+  const [recentSms, smsCount, smsFail, aiTests] = await Promise.all([
+    prisma.smsLog.findMany({ orderBy: { createdAt: "desc" }, take: 8 }),
+    prisma.smsLog.count(),
+    prisma.smsLog.count({ where: { status: "failed" } }),
+    prisma.auditLog.count({ where: { action: "ai.test" } })
+  ]);
 
   return (
     <SettingsClient
+      stats={{ smsCount, smsFail, aiTests }}
       settings={{
         siteName: settings.siteName,
         siteTagline: settings.siteTagline,
@@ -27,6 +33,7 @@ export default async function AdminSettingsPage() {
         smsDevMode: settings.smsDevMode,
         passwordConfigured: smsPasswordConfigured(settings),
         aiEnabled: settings.aiEnabled,
+        aiProvider: settings.aiProvider,
         aiUrl: settings.aiUrl,
         aiModel: settings.aiModel,
         aiTrialDays: settings.aiTrialDays,
@@ -39,7 +46,8 @@ export default async function AdminSettingsPage() {
         donationCardHolder: settings.donationCardHolder,
         donationQuickAmounts: settings.donationQuickAmounts,
         otpTtlSeconds: settings.otpTtlSeconds,
-        broadcastEnabled: settings.broadcastEnabled
+        broadcastEnabled: settings.broadcastEnabled,
+        brandFontName: settings.brandFontName
       }}
       recentSms={recentSms.map((log) => ({
         id: log.id,
