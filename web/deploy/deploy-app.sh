@@ -5,8 +5,14 @@ set -euo pipefail
 APP_DIR=/var/www/gozareshyar-app
 REPO=https://github.com/sirhudson-bit/Gozareshyar.git
 PORT=3004
-DB_PASS='Gy9ar2_StrongPass_2026'
-APP_SECRET=$(openssl rand -hex 32)
+# هیچ رمزی در مخزن نیست: رمز دیتابیس و APP_SECRET از /root/gozareshyar-secrets.env خوانده می‌شوند
+SECRETS_FILE=/root/gozareshyar-secrets.env
+APP_SECRET=""
+DB_PASS=""
+if [ -f "$SECRETS_FILE" ]; then
+  # shellcheck disable=SC1090
+  . "$SECRETS_FILE"
+fi
 
 log() { printf '\n\033[1;36m==> %s\033[0m\n' "$*"; }
 
@@ -23,6 +29,11 @@ cd "$APP_DIR/web"
 
 log "2/7 env file"
 if [ ! -f .env ]; then
+  if [ -z "$APP_SECRET" ] || [ -z "$DB_PASS" ]; then
+    echo "ERROR: $SECRETS_FILE missing or incomplete (needs APP_SECRET and DB_PASS)." >&2
+    echo "       Create it on the server with: APP_SECRET=\$(openssl rand -hex 32) DB_PASS='...'" >&2
+    exit 1
+  fi
   cat > .env <<ENV
 NODE_ENV=production
 APP_URL=https://rep.academyr.ir
@@ -35,8 +46,8 @@ SMS_FROM=50004000
 SMS_BASE_URL=https://api.payamak-panel.com/post/Send.asmx
 SMS_BODY_ID=
 SMS_DEV_MODE=false
-AI_URL=https://api.openai.com/v1
-AI_MODEL=gpt-5-mini
+AI_URL=https://api.gapgpt.ir/v1
+AI_MODEL=gapgpt-deepseek-v4.1-flash
 AI_KEY=
 AI_TRIAL_DAYS=3
 ENV
