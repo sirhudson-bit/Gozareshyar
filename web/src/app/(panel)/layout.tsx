@@ -10,7 +10,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   const pub = publicSettings(settings);
 
   return (
-    <div className="app-shell lg:flex">
+    <div className="app-shell">
       <a
         href="#panel-content"
         className="sr-only focus:not-sr-only focus:absolute focus:right-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-[var(--brand)] focus:px-3 focus:py-2 focus:text-sm focus:text-[var(--brand-ink)]"
@@ -20,15 +20,25 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
       <Sidebar user={user} siteName={settings.siteName} supportPhone={settings.supportPhone} donation={pub.donation} />
 
-      <main id="panel-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
-        {children}
-      </main>
+      {/* فاصله‌ی سایدبار فقط روی همین ستون است تا فوتر هم‌تراز محتوا بماند و main باریک نشود */}
+      <div className="flex min-h-screen min-w-0 flex-col lg:pr-64">
+        <main id="panel-content" className="min-w-0 flex-1 pb-20 lg:pb-0">
+          {children}
+        </main>
 
-      <footer className="no-print mt-auto hidden border-t border-[var(--line)] px-6 py-4 text-center text-[11.5px] text-[var(--ink-4)] lg:block">
-        {settings.siteName} — نسخه‌ی {faDigits("2.0")} · داده‌ها روی حساب خودت ذخیره می‌شوند.
-        {settings.supportPhone ? <span> · پشتیبانی: <span className="ltr">{faDigits(settings.supportPhone)}</span></span> : null}
-        <Link href="/privacy" className="mr-2 link">حریم خصوصی</Link>
-      </footer>
+        <footer className="no-print hidden border-t border-[var(--line)] px-6 py-4 text-center text-[11.5px] text-[var(--ink-4)] lg:block">
+          {settings.siteName} — نسخه‌ی {faDigits("2.0")} · داده‌ها روی حساب خودت ذخیره می‌شوند.
+          {settings.supportPhone ? (
+            <span>
+              {" "}
+              · پشتیبانی: <span className="ltr">{faDigits(settings.supportPhone)}</span>
+            </span>
+          ) : null}
+          <Link href="/privacy" className="mr-2 link">
+            حریم خصوصی
+          </Link>
+        </footer>
+      </div>
     </div>
   );
 }
