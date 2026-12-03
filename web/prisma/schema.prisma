@@ -1,0 +1,133 @@
+// Prisma schema — گزارش‌یار نسخه وب
+// PostgreSQL در تولید، همان نشست دیتابیس سرور.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OtpPurpose {
+  LOGIN
+  REGISTER
+  RESET
+}
+
+model User {
+  id              String    @id @default(cuid())
+  phone           String    @unique
+  name            String    @default("")
+  role            Role      @default(USER)
+  passwordHash    String?
+  phoneVerifiedAt DateTime?
+  isActive        Boolean   @default(true)
+  lastLoginAt     DateTime?
+  aiTrialStartedAt DateTime?
+  aiAccessUntil   DateTime?
+  aiBlocked       Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  sessions   Session[]
+  workspaces Workspace[]
+  smsLogs    SmsLog[]
+  auditLogs  AuditLog[] @relation("ActorLogs")
+
+  @@index([role, isActive])
+}
+
+model Session {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip         String   @default("")
+  userAgent  String   @default("")
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([userId])
+}
+
+model OtpCode {
+  id         String     @id @default(cuid())
+  phone      String
+  purpose    OtpPurpose
+  codeHash   String
+  attempts   Int        @default(0)
+  ip         String     @default("")
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  @@index([phone, purpose, consumedAt])
+}
+
+model SmsLog {
+  id        String   @id @default(cuid())
+  phone     String
+  text      String
+  kind      String   @default("otp") // otp | system | test | broadcast
+  transport String   @default("")
+  status    String   @default("pending") // sent | failed | dev | skipped
+  providerId String  @default("")
+  error     String   @default("")
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([kind, status])
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  data      Json
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId])
+  @@index([updatedAt])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation("ActorLogs", fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  meta      Json?
+  ip        String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
+
+model Donation {
+  id        String   @id @default(cuid())
+  userId    String?
+  amount    Int?
+  note      String   @default("")
+  method    String   @default("link")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

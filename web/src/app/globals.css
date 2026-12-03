@@ -1,0 +1,270 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================
+   گزارش‌یار — توکن‌های طراحی (همان پالت نسخه‌ی استاتیک)
+   ============================================================ */
+
+:root {
+  --font-sans: "Vazirmatn Variable", "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  --radius: 15px;
+  --ease: cubic-bezier(0.22, 0.8, 0.28, 1);
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0d1512;
+  --surface: #141f1b;
+  --surface-2: #192722;
+  --surface-3: #20302a;
+  --ink: #e9f1ec;
+  --ink-2: #b1c0b7;
+  --ink-3: #95a89d;
+  --ink-4: #6f8378;
+  --line: #26372f;
+  --brand: #65c3ad;
+  --brand-ink: #082019;
+  --brand-soft: #163128;
+  --brand-deep: #8ad7c4;
+  --accent: #d3a65a;
+  --danger: #e78e80;
+  --warn: #dfbb72;
+  --ok: #6bc79c;
+  --ring: #e0b86a;
+  --paper: #fbf9f2;
+  --paper-ink: #202723;
+  --paper-ink-2: #5d685f;
+  --paper-line: #ded9ca;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #f1f4ef;
+  --surface: #ffffff;
+  --surface-2: #f7f9f5;
+  --surface-3: #eef2ea;
+  --ink: #16211d;
+  --ink-2: #4b5a53;
+  --ink-3: #5f6f67;
+  --ink-4: #93a29a;
+  --line: #dde4da;
+  --brand: #1e5b4f;
+  --brand-ink: #ffffff;
+  --brand-soft: #e2efe9;
+  --brand-deep: #15483e;
+  --accent: #8a611e;
+  --danger: #b0493d;
+  --warn: #8a671f;
+  --ok: #276b4f;
+  --ring: #b58531;
+  --paper: #fdfcf7;
+  --paper-ink: #202723;
+  --paper-ink-2: #5d685f;
+  --paper-line: #ded9ca;
+}
+
+* {
+  border-color: var(--line);
+}
+
+html {
+  direction: rtl;
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.75;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--brand-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* اعداد و شناسه‌ها همیشه چپ‌چین بمانند */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* ---------------------------- اجزای پایه ---------------------------- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgb(9 20 16 / 0.04);
+}
+
+.surface-2 {
+  background: var(--surface-2);
+}
+
+.hairline {
+  height: 1px;
+  background: var(--line);
+}
+
+.link {
+  color: var(--brand);
+  text-underline-offset: 4px;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+/* گزارش چاپی/کاغذی */
+.paper {
+  background: var(--paper);
+  color: var(--paper-ink);
+  border-radius: 14px;
+  border: 1px solid var(--paper-line);
+}
+.paper .muted {
+  color: var(--paper-ink-2);
+}
+
+/* اسکرول‌بار نازک و هم‌رنگ تم */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+/* تیترها: line-height جدا از @apply تا با text-* بازنویسی نشود */
+.display-1 {
+  font-size: clamp(1.9rem, 1.2rem + 2.4vw, 3.35rem);
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.display-1.display-1 {
+  line-height: 1.3;
+}
+
+.display-2 {
+  font-size: clamp(1.35rem, 1rem + 1.1vw, 1.9rem);
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.display-2.display-2 {
+  line-height: 1.45;
+}
+
+.lede {
+  color: var(--ink-2);
+  font-size: clamp(0.95rem, 0.9rem + 0.2vw, 1.05rem);
+}
+.lede.lede {
+  line-height: 1.95;
+}
+
+/* ریزچاپ‌ها */
+.kicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+}
+
+/* ------------------------- چارچوب برنامه ------------------------- */
+
+.app-shell {
+  min-height: 100vh;
+  overflow-x: clip;
+}
+
+.app-sidebar {
+  background: var(--surface);
+  border-inline-start: 1px solid var(--line);
+}
+
+@media (min-width: 1024px) {
+  .app-main {
+    padding-inline-start: 17rem;
+  }
+}
+
+/* درخشش ملایم پس‌زمینه لندینگ */
+.aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.aurora::before,
+.aurora::after {
+  content: "";
+  position: absolute;
+  width: 46rem;
+  height: 46rem;
+  border-radius: 50%;
+  filter: blur(72px);
+  opacity: 0.32;
+}
+.aurora::before {
+  background: radial-gradient(circle, var(--brand) 0%, transparent 62%);
+  inset-block-start: -24rem;
+  inset-inline-end: -14rem;
+}
+.aurora::after {
+  background: radial-gradient(circle, var(--accent) 0%, transparent 60%);
+  inset-block-end: -30rem;
+  inset-inline-start: -16rem;
+  opacity: 0.18;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* چاپ: فقط گزارش */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .paper {
+    border: none;
+    border-radius: 0;
+  }
+}
